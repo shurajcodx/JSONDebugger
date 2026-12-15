@@ -2,7 +2,29 @@
 (() => {
   try {
     const EVENT_NAME = "__JSON_DEBUGGER_CAPTURED_REQUEST__";
-    const MAX_AUTO_DETECT_CHARS = 5 * 1024 * 1024;
+    const SET_CAPTURE_EVENT = "__JSON_DEBUGGER_SET_CAPTURE__";
+    const MAX_AUTO_DETECT_CHARS = 256 * 1024;
+    let captureEnabled = true;
+
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener(SET_CAPTURE_EVENT, (event) => {
+        captureEnabled = event?.detail?.enabled !== false;
+      });
+    }
+
+    function scheduleIdle(fn) {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(fn, { timeout: 1000 });
+      } else {
+        fn();
+      }
+    }
+
+    function isJsonLikeContentType(contentType) {
+      if (!contentType) return true;
+      if (/text\/event-stream/i.test(contentType)) return false;
+      return /json|\+json|text\/plain/i.test(contentType);
+    }
 
     function processResponseText(text, rawUrl, method, status) {
       if (!text || typeof text !== "string" || text.length > MAX_AUTO_DETECT_CHARS) return;
@@ -39,15 +61,23 @@
     if (typeof window.fetch === "function") {
       const originalFetch = window.fetch;
       window.fetch = async function (...args) {
+        if (!captureEnabled) {
+          return originalFetch.apply(this, args);
+        }
         const response = await originalFetch.apply(this, args);
         try {
-          if (response && response.ok) {
-            const rawUrl = typeof args[0] === "string" ? args[0] : args[0]?.url;
-            const method = args[1]?.method || (typeof args[0] === "object" ? args[0]?.method : "GET") || "GET";
-            const cloned = response.clone();
-            cloned.text().then(text => {
-              processResponseText(text, rawUrl, method, response.status);
-            }).catch(() => {});
+          if (captureEnabled && response && response.type !== "opaque" && response.status >= 200 && response.status < 600) {
+            const contentType = response.headers?.get?.("content-type") || "";
+            const contentLength = Number(response.headers?.get?.("content-length") || 0);
+            if (isJsonLikeContentType(contentType) && contentLength <= MAX_AUTO_DETECT_CHARS) {
+              const rawUrl = typeof args[0] === "string" ? args[0] : args[0]?.url;
+              const method = args[1]?.method || (typeof args[0] === "object" ? args[0]?.method : "GET") || "GET";
+              const cloned = response.clone();
+              cloned.text().then(text => {
+                if (!captureEnabled || text.length > MAX_AUTO_DETECT_CHARS) return;
+                scheduleIdle(() => processResponseText(text, rawUrl, method, response.status));
+              }).catch(() => {});
+            }
           }
         } catch (e) {
           // Non-intrusive safety catch
@@ -68,10 +98,29 @@
       };
 
       XMLHttpRequest.prototype.send = function (...args) {
+        if (!captureEnabled) {
+          return originalSend.apply(this, args);
+        }
         this.addEventListener("load", function () {
           try {
-            if (this.status >= 200 && this.status < 300 && this.responseText) {
-              processResponseText(this.responseText, this._jdUrl, this._jdMethod || "GET", this.status);
+            if (!captureEnabled) return;
+            if (
+              (!this.responseType || this.responseType === "text") &&
+              this.status >= 200 &&
+              this.status < 600 &&
+              this.responseText &&
+              this.responseText.length <= MAX_AUTO_DETECT_CHARS
+            ) {
+              const contentType = typeof this.getResponseHeader === "function"
+                ? (this.getResponseHeader("content-type") || "")
+                : "";
+              if (isJsonLikeContentType(contentType)) {
+                const text = this.responseText;
+                const reqUrl = this._jdUrl;
+                const reqMethod = this._jdMethod || "GET";
+                const reqStatus = this.status;
+                scheduleIdle(() => processResponseText(text, reqUrl, reqMethod, reqStatus));
+              }
             }
           } catch (e) {
             // Non-intrusive safety catch

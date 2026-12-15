@@ -17,6 +17,11 @@ const diffJSON = (obj1, obj2) => {
       return;
     }
 
+    if (Array.isArray(a) !== Array.isArray(b)) {
+      result.push({ status: "modified", path, left: a, right: b });
+      return;
+    }
+
     if (Array.isArray(a) && Array.isArray(b)) {
       const maxLen = Math.max(a.length, b.length);
       for (let i = 0; i < maxLen; i++) {
@@ -52,13 +57,24 @@ const diffJSON = (obj1, obj2) => {
   return result;
 };
 
-const renderDiffHTML = (diffItems) => {
+const renderDiffHTML = (diffItems, options = {}) => {
+  const onlyChanges = Boolean(options?.onlyChanges);
+  const items = onlyChanges ? diffItems.filter(item => item.status !== "unchanged") : diffItems;
+
+  if (onlyChanges && items.length === 0 && diffItems.length > 0) {
+    const emptyMsg = `<span style="color:var(--color-text-tertiary);font-size:11px;">No differences found (payloads are identical).</span>`;
+    return {
+      leftHTML: emptyMsg,
+      rightHTML: emptyMsg
+    };
+  }
+
   let leftLines = [];
   let rightLines = [];
 
-  for (const item of diffItems) {
+  for (const item of items) {
     const cls = item.status;
-    const pathLabel = item.path.replace(/^\$\./, "");
+    const pathLabel = item.path === "$" ? "$" : item.path.replace(/^\$\.?/, "");
 
     let leftText = item.left !== undefined ? `${pathLabel}: ${JSON.stringify(item.left)}` : "";
     let rightText = item.right !== undefined ? `${pathLabel}: ${JSON.stringify(item.right)}` : "";

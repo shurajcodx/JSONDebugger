@@ -1,6 +1,12 @@
+import { isJWT } from "./decoder.js";
+
 const formatJSON = (value) => {
   return JSON.stringify(value, null, 2);
 }
+
+const renderJwtBadge = (value) => {
+  return `<button type="button" class="jwt-badge" data-jwt="${escapeHtml(value)}" title="Decode JWT">JWT</button>`;
+};
 
 const syntaxHighlightJSON = (json) => {
   const tokenPattern = /"(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"(?:\s*:)?|\btrue\b|\bfalse\b|\bnull\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?/g;
@@ -21,6 +27,14 @@ const syntaxHighlightJSON = (json) => {
     }
 
     highlighted += `<span class="${className}">${escapeHtml(token)}</span>`;
+    if (className === "json-string") {
+      try {
+        const unquoted = JSON.parse(token);
+        if (typeof unquoted === "string" && isJWT(unquoted)) {
+          highlighted += renderJwtBadge(unquoted);
+        }
+      } catch {}
+    }
     lastIndex = offset + token.length;
     return token;
   });
@@ -60,7 +74,8 @@ const renderKey = (key, isRoot) => {
 
 const renderLeaf = (value) => {
   if (typeof value === "string") {
-    return `<span class="json-string">${escapeHtml(JSON.stringify(value))}</span>`;
+    const badge = isJWT(value) ? renderJwtBadge(value) : "";
+    return `<span class="json-string">${escapeHtml(JSON.stringify(value))}</span>${badge}`;
   }
 
   if (typeof value === "number") {

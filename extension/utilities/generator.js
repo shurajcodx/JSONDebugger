@@ -92,7 +92,7 @@ const generateTypeScript = (data, rawRootName = "Response", sourceUrl = "") => {
 
   const rootType = walk(data, rootName);
 
-  if (typeof data !== "object" || data === null) {
+  if (typeof data !== "object" || data === null || interfaces.size === 0) {
     return `export type ${rootName} = ${rootType};`;
   }
 
@@ -178,7 +178,10 @@ const generateGo = (data, rawRootName = "Response", sourceUrl = "") => {
     return "interface{}";
   };
 
-  walk(data, rootName);
+  const rootType = walk(data, rootName);
+  if (structs.size === 0) {
+    return `type ${rootName} ${rootType}`;
+  }
   const result = [];
   for (const [_, code] of structs) {
     result.push(code);
@@ -226,12 +229,13 @@ const generatePython = (data, rawRootName = "ResponseModel", sourceUrl = "") => 
     return "Any";
   };
 
-  walk(data, rootName);
-  const result = ["from typing import List, Optional, Any\nfrom pydantic import BaseModel\n"];
-  for (const [_, code] of models) {
-    result.push(code);
+  const rootType = walk(data, rootName);
+  const header = "from typing import List, Optional, Any\nfrom pydantic import BaseModel";
+  if (models.size === 0) {
+    return `${header}\n\n${rootName} = ${rootType}`;
   }
-  return result.reverse().join("\n\n");
+  const modelList = [...models.values()].reverse();
+  return [header, ...modelList].join("\n\n");
 };
 
 export {

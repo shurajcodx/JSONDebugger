@@ -17,25 +17,73 @@ const dtGenTS = document.getElementById("dtGenTS");
 const dtGenZod = document.getElementById("dtGenZod");
 const dtGenGo = document.getElementById("dtGenGo");
 const dtGenPy = document.getElementById("dtGenPy");
+const dtCgCopyBtn = document.getElementById("dtCgCopyBtn");
 
 const dtExportOutput = document.getElementById("dtExportOutput");
 const dtExportCurl = document.getElementById("dtExportCurl");
 const dtExportFetch = document.getElementById("dtExportFetch");
 const dtExportAxios = document.getElementById("dtExportAxios");
+const dtExportCopyBtn = document.getElementById("dtExportCopyBtn");
 
 const dtReqHeaders = document.getElementById("dtReqHeaders");
 const dtResHeaders = document.getElementById("dtResHeaders");
 
+const THEME_STORAGE_KEY = "jsonDebuggerTheme";
 let allRequests = [];
 let selectedRequest = null;
 let currentCgLang = "ts";
 let currentExportType = "curl";
+let harFallbackSeq = 0;
+
+function applyPanelTheme(theme) {
+  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+}
+
+function initPanelTheme() {
+  const defaultTheme = globalThis.chrome?.devtools?.panels?.themeName === "default" ? "light" : "dark";
+  if (globalThis.chrome?.storage?.local) {
+    try {
+      chrome.storage.local.get([THEME_STORAGE_KEY], (res) => {
+        if (chrome.runtime?.lastError) {
+          applyPanelTheme(defaultTheme);
+          return;
+        }
+        applyPanelTheme(res?.[THEME_STORAGE_KEY] || defaultTheme);
+      });
+    } catch {
+      applyPanelTheme(defaultTheme);
+    }
+  } else {
+    applyPanelTheme(defaultTheme);
+  }
+
+  if (globalThis.chrome?.storage?.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[THEME_STORAGE_KEY]?.newValue) {
+        applyPanelTheme(changes[THEME_STORAGE_KEY].newValue);
+      }
+    });
+  }
+}
+
+initPanelTheme();
+
+function isSameRequest(a, b) {
+  if (!a || !b) return false;
+  if (a.id !== undefined && b.id !== undefined) {
+    return a.id === b.id;
+  }
+  if (a._key && b._key) {
+    return a._key === b._key && a.time === b.time;
+  }
+  return a.url === b.url && a.method === b.method && a.time === b.time;
+}
 
 // Window callbacks exported for devtools.js background capture
 window.initCapturedRequests = (requests) => {
   if (Array.isArray(requests)) {
     requests.forEach(r => {
-      if (!allRequests.some(existing => existing.url === r.url && existing.time === r.time)) {
+      if (!allRequests.some(existing => isSameRequest(existing, r))) {
         allRequests.push(r);
       }
     });
@@ -44,7 +92,7 @@ window.initCapturedRequests = (requests) => {
 };
 
 window.addCapturedRequest = (req) => {
-  if (req && !allRequests.some(existing => existing.url === req.url && existing.time === req.time)) {
+  if (req && !allRequests.some(existing => isSameRequest(existing, req))) {
     allRequests.push(req);
     renderRequestList();
   }
@@ -79,7 +127,7 @@ function renderRequestList() {
   filtered.slice().reverse().forEach(itemData => {
     const item = document.createElement("div");
     item.className = "req-item";
-    if (selectedRequest && selectedRequest.url === itemData.url && selectedRequest.time === itemData.time) {
+    if (isSameRequest(selectedRequest, itemData)) {
       item.classList.add("active");
     }
 
@@ -147,27 +195,60 @@ function updateCodeGenOutput() {
   dtCgOutput.textContent = code;
 }
 
+function getSafeHeaders(headers) {
+  if (!Array.isArray(headers)) return [];
+  return headers.filter(
+    h => h?.name && !/^(sec-|user-agent|accept-encoding|cookie|host|content-length|:)/i.test(h.name)
+  );
+}
+
+function escapeDoubleQuotes(value) {
+  return String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
 function updateExportOutput() {
   if (!selectedRequest) {
     dtExportOutput.textContent = "Select a request to export snippet.";
     return;
   }
   const item = selectedRequest;
+  const safeHeaders = getSafeHeaders(item.headers);
+  const bodyText = item.postData?.text || "";
   let code = "";
 
   if (currentExportType === "curl") {
-    code = `curl -X ${item.method} "${item.url}"`;
-    if (item.headers && item.headers.length) {
-      item.headers.forEach(h => {
-        if (!/^(sec-|user-agent|accept-encoding|cookie)/i.test(h.name)) {
-          code += ` \\\n  -H "${h.name}: ${h.value}"`;
-        }
-      });
+    code = `curl -X ${item.method} "${escapeDoubleQuotes(item.url)}"`;
+    safeHeaders.forEach(h => {
+      code += ` \\\n  -H "${escapeDoubleQuotes(h.name)}: ${escapeDoubleQuotes(h.value)}"`;
+    });
+    if (bodyText) {
+      code += ` \\\n  -d "${escapeDoubleQuotes(bodyText)}"`;
     }
   } else if (currentExportType === "fetch") {
-    code = `fetch("${item.url}", {\n  method: "${item.method}"\n});`;
+    const opts = { method: item.method };
+    if (safeHeaders.length > 0) {
+      opts.headers = Object.fromEntries(safeHeaders.map(h => [h.name, h.value]));
+    }
+    if (bodyText) {
+      opts.body = bodyText;
+    }
+    code = `fetch(${JSON.stringify(item.url)}, ${JSON.stringify(opts, null, 2)});`;
   } else if (currentExportType === "axios") {
-    code = `axios.request({\n  method: "${item.method.toLowerCase()}",\n  url: "${item.url}"\n});`;
+    const cfg = {
+      method: item.method.toLowerCase(),
+      url: item.url
+    };
+    if (safeHeaders.length > 0) {
+      cfg.headers = Object.fromEntries(safeHeaders.map(h => [h.name, h.value]));
+    }
+    if (bodyText) {
+      try {
+        cfg.data = JSON.parse(bodyText);
+      } catch {
+        cfg.data = bodyText;
+      }
+    }
+    code = `axios.request(${JSON.stringify(cfg, null, 2)});`;
   }
   dtExportOutput.textContent = code;
 }
@@ -239,14 +320,59 @@ dtExportCurl.onclick = () => { currentExportType = "curl"; setExpActive(dtExport
 dtExportFetch.onclick = () => { currentExportType = "fetch"; setExpActive(dtExportFetch); updateExportOutput(); };
 dtExportAxios.onclick = () => { currentExportType = "axios"; setExpActive(dtExportAxios); updateExportOutput(); };
 
+async function copyText(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Fallback for DevTools panel focus restrictions
+    }
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  textarea.remove();
+}
+
+function flashCopied(btn) {
+  if (!btn) return;
+  const old = btn.dataset.origLabel || btn.textContent;
+  btn.dataset.origLabel = old;
+  btn.textContent = "Copied!";
+  setTimeout(() => {
+    btn.textContent = old;
+  }, 1500);
+}
+
 dtCopyBtn.onclick = async () => {
   if (selectedRequest?.data) {
-    await navigator.clipboard.writeText(JSON.stringify(selectedRequest.data, null, 2));
-    const old = dtCopyBtn.textContent;
-    dtCopyBtn.textContent = "Copied!";
-    setTimeout(() => dtCopyBtn.textContent = old, 1500);
+    await copyText(JSON.stringify(selectedRequest.data, null, 2));
+    flashCopied(dtCopyBtn);
   }
 };
+
+if (dtCgCopyBtn) {
+  dtCgCopyBtn.onclick = async () => {
+    if (selectedRequest?.data && dtCgOutput?.textContent) {
+      await copyText(dtCgOutput.textContent);
+      flashCopied(dtCgCopyBtn);
+    }
+  };
+}
+
+if (dtExportCopyBtn) {
+  dtExportCopyBtn.onclick = async () => {
+    if (selectedRequest && dtExportOutput?.textContent) {
+      await copyText(dtExportOutput.textContent);
+      flashCopied(dtExportCopyBtn);
+    }
+  };
+}
 
 if (dtRateBtn) {
   dtRateBtn.onclick = () => openUrlInNewTab(getReviewUrl());
@@ -261,12 +387,14 @@ if (globalThis.chrome && chrome.devtools && chrome.devtools.network) {
   chrome.devtools.network.getHAR((harLog) => {
     if (harLog && harLog.entries) {
       window.initCapturedRequests(harLog.entries.map(e => ({
+        id: `har-${++harFallbackSeq}`,
         url: e.request.url,
         method: e.request.method,
         status: e.response?.status,
         time: new Date().toLocaleTimeString(),
         headers: e.request.headers,
         responseHeaders: e.response?.headers,
+        postData: e.request.postData || null,
         data: tryParseData(e)
       })).filter(e => e.data));
     }

@@ -32,13 +32,13 @@ With a fully feature-rich popup workspace, dedicated Chrome DevTools panel, mult
   - `undefined` values (automatically converted to `null`).
 - **Pretty vs. Interactive Tree Views**: Toggle between clean standard output and an interactive collapsible tree view for deeply nested payloads.
 - **Workspace Snippets Manager**: Save reusable JSON snippets directly inside the extension workspace using Chrome local storage.
-- **Local In-Tab Formatter**: Automatically injects a stylish floating controller on pages delivering raw JSON to switch between Pretty, Tree, Raw, and Copy modes.
+- **Pro In-Tab JSON Viewer**: Automatically transforms raw JSON URLs with a sticky toolbar featuring live text & JSONPath search, Expand/Collapse All, click-to-copy JSONPath, clickable URLs, inline JWT decoding, `.json` download, and a 1-click Code Gen drawer (TypeScript, Zod, Go, Python).
 - **Theme Preferences**: Fully integrated and persisted Dark Mode (VS Code-inspired theme) and Light Mode.
-- **Zero Remote Requests & Strict Privacy**: Coded 100% in vanilla JavaScript; all parsing, code generation, and diffing process locally in your browser.
+- **Zero Remote Requests & Ephemeral Session Capture**: Coded 100% in vanilla JavaScript; all parsing, code generation, and diffing process locally in your browser. Captured background API payloads stay in ephemeral `chrome.storage.session` with a 1-click pause/resume toggle in the popup header.
 
 ## Project Status
 
-This project is currently at **Version 2.0.0** (Production Major Release).
+This project is currently at **Version 2.1.0** (Production Release).
 
 - Core parsing engines, popup scripts, code generators, diffing utilities, and DevTools panels are fully covered by regression testing.
 - Designed securely: URL Fetches omit active browser credentials by default and are strictly limited to a 5 MB payload cap with a 10-second timeout.

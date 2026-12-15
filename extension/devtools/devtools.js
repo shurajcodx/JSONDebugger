@@ -3,12 +3,28 @@ import { parseInput } from "../utilities/parser.js";
 // devtools.js - Runs immediately when DevTools (F12) opens
 window.capturedJsonRequests = [];
 window.panelWindow = null;
+let requestSeq = 0;
+
+function getCaptureStorage() {
+  return globalThis.chrome?.storage?.session || globalThis.chrome?.storage?.local;
+}
 
 function syncToStorage() {
-  if (globalThis.chrome?.devtools?.inspectedWindow?.tabId && globalThis.chrome?.storage?.local) {
+  const captureStorage = getCaptureStorage();
+  if (globalThis.chrome?.devtools?.inspectedWindow?.tabId && captureStorage) {
     const tabId = chrome.devtools.inspectedWindow.tabId;
     const storageKey = `recentTabJson_${tabId}`;
-    chrome.storage.local.set({ [storageKey]: window.capturedJsonRequests.slice(-20) });
+    const compactRequests = window.capturedJsonRequests.slice(-15).map((r) => ({
+      _key: r._key,
+      url: r.url,
+      method: r.method,
+      status: r.status,
+      time: r.time,
+      rawText: r.rawText
+    }));
+    try {
+      captureStorage.set({ [storageKey]: compactRequests });
+    } catch {}
   }
 }
 
@@ -19,7 +35,7 @@ function processHarEntry(entry) {
   const url = req.url;
 
   if (!url || url.startsWith("chrome-extension://") || url.startsWith("data:")) return;
-  if (res.status && (res.status < 200 || res.status >= 300)) return;
+  if (res.status && (res.status < 200 || res.status >= 600 || res.status === 204 || res.status === 304)) return;
 
   const handleText = (rawBody, encoding) => {
     if (!rawBody || typeof rawBody !== "string") return;
@@ -40,6 +56,7 @@ function processHarEntry(entry) {
     const parseResult = parseInput(text);
     if (parseResult.ok && typeof parseResult.value === "object" && parseResult.value !== null) {
       const reqData = {
+        id: ++requestSeq,
         url,
         method: req.method || "GET",
         status: res.status || 200,
@@ -53,14 +70,12 @@ function processHarEntry(entry) {
       };
 
       const key = `${reqData.method}-${reqData.url}-${JSON.stringify(reqData.data).slice(0, 100)}`;
-      if (!window.capturedJsonRequests.some(r => r._key === key)) {
-        reqData._key = key;
-        window.capturedJsonRequests.push(reqData);
-        syncToStorage();
+      reqData._key = key;
+      window.capturedJsonRequests.push(reqData);
+      syncToStorage();
 
-        if (window.panelWindow && window.panelWindow.addCapturedRequest) {
-          window.panelWindow.addCapturedRequest(reqData);
-        }
+      if (window.panelWindow && window.panelWindow.addCapturedRequest) {
+        window.panelWindow.addCapturedRequest(reqData);
       }
     }
   };

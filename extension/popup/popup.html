@@ -15,6 +15,7 @@
         </div>
         <div class="header-actions">
           <button type="button" class="action-icon-btn" id="sidePanelButton" aria-label="Open in Side Panel" title="Open in Chrome Side Panel">◧</button>
+          <button type="button" class="action-icon-btn is-on" id="captureToggleBtn" aria-label="Auto-capture page APIs: ON" aria-pressed="true" title="Auto-capture page APIs: ON (click to pause)"><span class="capture-dot" aria-hidden="true"></span></button>
           <button type="button" class="action-icon-btn" id="headerRateBtn" aria-label="Rate & Feedback" title="Rate & Feedback on Chrome Web Store">★</button>
           <button type="button" class="theme-btn" id="themeButton" aria-label="Switch theme"></button>
           <span class="badge neutral" id="badge">Ready</span>
@@ -50,10 +51,10 @@
       </div>
 
       <!-- Clean 3-Tab Top Navigation -->
-      <div class="tabs">
-        <div class="tab active" data-tab="raw">Editor</div>
-        <div class="tab" data-tab="tools">Tools</div>
-        <div class="tab" data-tab="workspace">Saved</div>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="tab active" data-tab="raw">Editor</button>
+        <button type="button" role="tab" aria-selected="false" class="tab" data-tab="tools">Tools</button>
+        <button type="button" role="tab" aria-selected="false" class="tab" data-tab="workspace">Saved</button>
       </div>
 
       <!-- 1. EDITOR TAB (MAIN WORKSPACE) -->
@@ -66,17 +67,20 @@
               <button type="button" class="sm-btn primary" id="rawSaveBtn" disabled>+ Save</button>
               <button type="button" class="sm-btn" id="applyFixButton" disabled>Apply Fix</button>
               <button type="button" class="sm-btn" id="clearButton">Clear</button>
+              <button type="button" class="sm-btn" id="toggleInputBtn" title="Collapse or expand input">Hide</button>
             </div>
           </div>
-          <textarea id="input" spellcheck="false" placeholder='Paste JSON, {foo: "bar"}, or a=1&b=2'></textarea>
+          <textarea id="input" spellcheck="false" placeholder='Paste JSON, {foo: "bar"}, a=1&b=2, or a JWT'></textarea>
         </div>
         
         <div class="notice-box error" id="errorBox" hidden></div>
         <div class="notice-box fix" id="fixBox" hidden></div>
+        <div class="notice-box jwt-box" id="jwtBox" hidden></div>
 
         <!-- JSONPath Search Query Bar -->
-        <div class="url-input-wrap" style="margin: 6px 0;">
-          <input class="url-field" id="jsonPathInput" type="text" placeholder="🔍 Filter by JSONPath (e.g. $.users[0])" spellcheck="false" />
+        <div class="jsonpath-bar">
+          <input class="url-field" id="jsonPathInput" type="text" placeholder="Filter by JSONPath (e.g. $.users[*].name or $[0])" spellcheck="false" />
+          <button type="button" class="sm-btn clear-field-btn" id="clearJsonPathBtn" hidden>Clear</button>
         </div>
 
         <div class="output-section">
@@ -103,7 +107,7 @@
 
       <!-- 2. TOOLS TAB (CODE GEN, VISUAL DIFF, FETCH URL) -->
       <div class="tab-panel" id="panel-tools">
-        <div class="sub-tabs" style="display:flex;gap:4px;margin-bottom:8px;background:var(--color-surface);padding:4px;border-radius:6px;">
+        <div class="sub-tabs" style="display:flex;gap:4px;margin-bottom:8px;background:var(--color-background-secondary);padding:4px;border-radius:6px;">
           <button type="button" class="sub-tab active" data-sub="codegen">Code Gen</button>
           <button type="button" class="sub-tab" data-sub="diff">Visual Diff</button>
           <button type="button" class="sub-tab" data-sub="url">Fetch URL</button>
@@ -132,15 +136,27 @@
         <!-- SUB 2: VISUAL DIFF -->
         <div class="sub-panel" id="sub-diff" hidden>
           <div class="input-section">
+            <div class="diff-toolbar">
+              <div class="btn-row">
+                <button type="button" class="sm-btn" id="diffLoadEditorBtn">Load Editor</button>
+                <button type="button" class="sm-btn" id="diffSwapBtn">Swap</button>
+                <button type="button" class="sm-btn" id="diffClearBtn">Clear</button>
+              </div>
+              <label class="diff-toggle">
+                <input type="checkbox" id="diffChangesOnly" />
+                <span>Changes only</span>
+              </label>
+            </div>
             <div style="display:flex;gap:6px;">
               <textarea id="diffInputLeft" style="height:60px;font-size:11px;" placeholder="Original JSON..."></textarea>
               <textarea id="diffInputRight" style="height:60px;font-size:11px;" placeholder="Modified JSON..."></textarea>
             </div>
             <button type="button" class="sm-btn primary" id="runDiffBtn" style="margin-top:6px;width:100%;">Compare Payloads</button>
+            <div class="diff-summary" id="diffSummary" hidden></div>
           </div>
           <div style="display:flex;gap:4px;margin-top:8px;">
-            <div class="output-pre" style="flex:1;"><pre id="diffLeftOut"></pre></div>
-            <div class="output-pre" style="flex:1;"><pre id="diffRightOut"></pre></div>
+            <div class="output-pre" id="diffLeftScroll" style="flex:1;"><pre id="diffLeftOut"></pre></div>
+            <div class="output-pre" id="diffRightScroll" style="flex:1;"><pre id="diffRightOut"></pre></div>
           </div>
         </div>
 

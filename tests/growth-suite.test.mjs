@@ -23,6 +23,16 @@ test("Smart URL & Type Naming Generator Utility", () => {
 
   const zod = generateZod(sample, "userSchema", "https://jsonplaceholder.typicode.com/users/1");
   assert.match(zod, /export const userSchema/);
+
+  const py = generatePython(sample, "UserModel", "https://jsonplaceholder.typicode.com/users/1");
+  const importIdx = py.indexOf("from pydantic import BaseModel");
+  const classIdx = py.indexOf("class UserModel(BaseModel):");
+  assert.ok(importIdx !== -1 && classIdx !== -1 && importIdx < classIdx, "Python imports must appear before classes");
+
+  const rootArr = [1, 2, 3];
+  assert.strictEqual(generateTypeScript(rootArr, "Numbers"), "export type Numbers = number[];");
+  assert.strictEqual(generateGo(rootArr, "Numbers"), "type Numbers []int");
+  assert.match(generatePython(rootArr, "Numbers"), /from pydantic import BaseModel[\s\S]*Numbers = List\[int\]/);
 });
 
 test("JSONPath Evaluator Utility", () => {
@@ -30,6 +40,9 @@ test("JSONPath Evaluator Utility", () => {
 
   assert.strictEqual(evaluateJSONPath(sample, "$.store.books[0].title"), "Book A");
   assert.strictEqual(evaluateJSONPath(sample, "store.books[1].title"), "Book B");
+  assert.deepStrictEqual(evaluateJSONPath(sample, "$.store.books[*].title"), ["Book A", "Book B"]);
+  assert.deepStrictEqual(evaluateJSONPath([{ title: "First" }, { title: "Second" }], "$[0]"), { title: "First" });
+  assert.strictEqual(evaluateJSONPath([{ title: "First" }, { title: "Second" }], "$[0].title"), "First");
   assert.strictEqual(buildJSONPath(["store", "books", 0, "title"]), "$.store.books[0].title");
 });
 
@@ -54,6 +67,14 @@ test("Side-by-Side Visual Diff Utility", () => {
 
   assert.match(rightHTML, /NYC/);
   assert.match(leftHTML, /diff-modified/);
+
+  const changesOnlyHTML = renderDiffHTML(diffs, { onlyChanges: true });
+  assert.strictEqual(changesOnlyHTML.leftHTML.includes("diff-unchanged"), false);
+  assert.strictEqual(changesOnlyHTML.rightHTML.includes("diff-unchanged"), false);
+
+  const typeMismatch = diffJSON([1, 2], { "0": 1, "1": 2 });
+  assert.strictEqual(typeMismatch.length, 1);
+  assert.strictEqual(typeMismatch[0].status, "modified");
 });
 
 test("Feedback & Rating Review Milestone Utility", () => {

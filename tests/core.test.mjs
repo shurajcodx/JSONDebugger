@@ -104,5 +104,15 @@ const tree = renderTree({ name: "Ada", roles: ["dev"] });
 assert.equal(tree.includes("<details open>"), true);
 assert.equal(tree.includes("Object(2)"), true);
 assert.equal(tree.includes("Array(1)"), true);
+assert.equal(tree.includes("jwt-badge"), false);
+
+const jwtToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+const highlightedWithJwt = syntaxHighlightJSON(JSON.stringify({ token: jwtToken, label: "plain" }, null, 2));
+assert.equal(highlightedWithJwt.includes("jwt-badge"), true);
+assert.equal(highlightedWithJwt.match(/jwt-badge/g).length, 1);
+
+const treeWithJwt = renderTree({ token: jwtToken, label: "plain" });
+assert.equal(treeWithJwt.includes("jwt-badge"), true);
+assert.equal(treeWithJwt.match(/jwt-badge/g).length, 1);
 
 console.log("All core tests passed.");
