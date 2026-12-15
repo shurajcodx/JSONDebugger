@@ -2,6 +2,29 @@
 
 All notable changes to JSON Debugger are documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-15
+
+### Added
+
+- **Pro In-Page JSON Viewer**: Sticky top toolbar on JSON URLs featuring live text & JSONPath search, Expand/Collapse All in Tree view, hover-to-copy JSONPath (`path`), clickable `http(s)://` URLs, inline JWT badges with expiry check, `.json` download, theme toggle, and a 1-click Code Gen drawer (TypeScript, Zod, Go, Python).
+- **1-Click Capture Privacy Toggle**: Header toggle in the popup to pause or resume background `fetch()`/`XHR` capture in real time and immediately clear captured session data.
+- **Inline JWT Inspector in Popup**: Clickable `JWT` badges in Pretty/Tree output (and direct JWT paste detection) showing decoded header, payload, and expiry status.
+- **Snippet & Diff Ergonomics**: Smart snippet naming, inline rename (`✎`), individual delete (`✕`), 2-step `Clear all` confirmation, Visual Diff `Load Editor` / `Swap` / `Clear` / `Changes only` controls, and synchronized Diff pane scrolling.
+- **DevTools Export & Copy Actions**: Added `Copy Code` and `Copy Snippet` buttons with clipboard fallback, plus headers and `postData` support for cURL, `fetch()`, and Axios exports.
+
+### Changed
+
+- **Popup & Side Panel Layout**: Widened the default toolbar popup to `520×580` while keeping Chrome Side Panel and tab views fluid (`100% × 100vh`), made the Editor input vertically resizable and collapsible (`Hide` / `Show`), and converted tabs to accessible `<button role="tab">` elements.
+- **Ephemeral Session Storage & Performance**: Moved captured API payloads to `chrome.storage.session` with a 10-domain LRU cap, skipped non-JSON/SSE/oversized responses without cloning, synced capture pause directly to the page interceptor, scheduled background parsing with `requestIdleCallback`, stripped duplicate `data` objects over IPC, and capped syntax highlighting on large (`> 512 KB`) JSON pages.
+- **JSONPath & Diff Upgrades**: Added `$[0]` root-array and `[*]` / `.*` wildcard support to `evaluateJSONPath`, enabled auto-repair parsing inside Visual Diff, and preserved active JSONPath filters when switching between Pretty and Tree views.
+
+### Fixed
+
+- **Editor Overwrite Protection**: Prevented background network events from overwriting what the user typed or pasted into the Editor.
+- **Code Generator Fixes**: Fixed Python Pydantic `import` placement (imports now stay above classes) and root primitive array output across TypeScript, Go, and Python.
+- **DevTools Panel Fixes**: Fixed 5 undefined CSS variables, enabled 4xx/5xx JSON error capture to match the status filter, synced dark/light theme preferences, and fixed same-second request deduplication.
+- **Welcome Page & Theme Polish**: Balanced the onboarding feature grid and replaced hardcoded dark-mode colors in popup notices.
+
 ## [2.1.0] - 2026-08-24
 
 ### Added

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Manifest Version: 3](https://img.shields.io/badge/Manifest-MV3-orange.svg)](extension/manifest.json)
-[![Version: 2.1.0](https://img.shields.io/badge/Version-2.1.0-purple.svg)](CHANGELOG.md)
+[![Version: 2.2.0](https://img.shields.io/badge/Version-2.2.0-purple.svg)](CHANGELOG.md)
 [![JavaScript: ES6+](https://img.shields.io/badge/JavaScript-ES6%2B-yellow.svg)](extension/popup/popup.js)
 [![CI](https://github.com/shurajcodx/JSONDebugger/actions/workflows/ci.yml/badge.svg)](https://github.com/shurajcodx/JSONDebugger/actions)
 [![Tests: Passing](https://img.shields.io/badge/Tests-Passing-green.svg)](tests/)
@@ -38,7 +38,7 @@ With a fully feature-rich popup workspace, dedicated Chrome DevTools panel, mult
 
 ## Project Status
 
-This project is currently at **Version 2.1.0** (Production Release).
+This project is currently at **Version 2.2.0** (Production Release).
 
 - Core parsing engines, popup scripts, code generators, diffing utilities, and DevTools panels are fully covered by regression testing.
 - Designed securely: URL Fetches omit active browser credentials by default and are strictly limited to a 5 MB payload cap with a 10-second timeout.
